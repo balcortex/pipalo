@@ -152,6 +152,10 @@ function getAudioCtx(): AudioContext | undefined {
   }
 }
 
+export function unlockAudio() {
+  getAudioCtx();
+}
+
 function playDecodedBuffer(
   buffer: AudioBuffer,
   onDone?: () => void,
