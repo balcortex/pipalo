@@ -6,7 +6,7 @@ import { enterScene, playToy, reactToChoice, stopMotion } from "./motion";
 import { room, matchingCards } from "./home";
 import { pipo } from "./pipo";
 import { picture, icon } from "./items";
-import { say, silence, isSpeaking, speakRoom } from "./audio";
+import { say, silence, isSpeaking, speakRoom, unlockAudio } from "./audio";
 import { startPainting } from "./painting";
 import { type Clip, names, promptFor } from "./lines";
 import { showCaption } from "./performance";
@@ -581,8 +581,37 @@ async function start() {
   p.scene = "home";
   failure = false;
   render([], false);
-  if (app.classList.contains("welcome"))
-    speakRoom("¡Hola! Soy Pipo. Tócame o usa el micrófono para jugar.", p.muted, "room-hello");
+  if (app.classList.contains("welcome")) {
+    let greeted = false;
+    const greet = () => {
+      if (greeted || !app.classList.contains("welcome") || isSpeaking()) return;
+      greeted = true;
+      speakRoom(
+        "¡Hola! Soy Pipo. Tócame o usa el micrófono para jugar.",
+        p.muted,
+        "room-hello",
+      );
+    };
+    // Desktop plays immediately; mobile browsers block autoplay until the first tap,
+    // so unlock AudioContext on the first touch and greet if the child taps the room.
+    speakRoom(
+      "¡Hola! Soy Pipo. Tócame o usa el micrófono para jugar.",
+      p.muted,
+      "room-hello",
+      () => {
+        greeted = true;
+      },
+    );
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        unlockAudio();
+        const target = event.target as HTMLElement | null;
+        if (!greeted && !target?.closest("button,[data-action]")) greet();
+      },
+      { once: true, capture: true },
+    );
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stopConversation();
