@@ -241,6 +241,19 @@ h1 {
   width: 100%;
   vertical-align: top;
 }
+.pet.tap-hint .pipo {
+  animation: pipo-aura 2.4s ease-in-out infinite;
+}
+@keyframes pipo-aura {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 8px rgba(255, 203, 55, 0.45));
+  }
+  45% {
+    filter: drop-shadow(0 0 18px rgba(255, 203, 55, 0.95))
+      drop-shadow(0 0 32px rgba(255, 203, 55, 0.55));
+  }
+}
 .pet.tap-hint::before {
   content: "";
   position: absolute;

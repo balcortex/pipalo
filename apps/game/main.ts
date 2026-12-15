@@ -51,6 +51,7 @@ let findPlan: ReturnType<typeof prepareFind> | undefined;
 let feedPlan: ReturnType<typeof prepareFeed> | undefined;
 let closeMemory: (() => void) | undefined;
 let painting: ReturnType<typeof startPainting> | undefined;
+let greeted = false;
 let exploringUntil = 0;
 let voiceLoading = false;
 let handsFree = false;
@@ -464,6 +465,17 @@ async function act(action: string) {
       return;
     }
     if (action === "talk") {
+      unlockAudio();
+      if (!greeted) {
+        greeted = true;
+        enterScene("greet");
+        speakRoom(
+          "¡Hola! Soy Pipo. Tócame o usa el micrófono para jugar.",
+          p.muted,
+          "room-hello",
+        );
+        return;
+      }
       stopConversation(true);
       silence();
       exploringUntil = Date.now() + 20000;
@@ -582,33 +594,23 @@ async function start() {
   failure = false;
   render([], false);
   if (app.classList.contains("welcome")) {
+    greeted = false;
     app.querySelector(".pet")?.classList.add("tap-hint");
-    let greeted = false;
-    const greet = () => {
-      if (greeted || !app.classList.contains("welcome") || isSpeaking()) return;
-      greeted = true;
-      speakRoom(
-        "¡Hola! Soy Pipo. Tócame o usa el micrófono para jugar.",
-        p.muted,
-        "room-hello",
-      );
-    };
-    // Desktop plays immediately; mobile browsers block autoplay until the first tap,
-    // so unlock AudioContext on the first touch and greet if the child taps the room.
-    speakRoom(
-      "¡Hola! Soy Pipo. Tócame o usa el micrófono para jugar.",
-      p.muted,
-      "room-hello",
-      () => {
-        greeted = true;
-      },
-    );
+    // Same behavior on mobile and desktop: no autoplay on load; first tap unlocks audio and greets.
     document.addEventListener(
       "pointerdown",
       (event) => {
         unlockAudio();
         const target = event.target as HTMLElement | null;
-        if (!greeted && !target?.closest("button,[data-action]")) greet();
+        if (!greeted && !target?.closest("button,[data-action]")) {
+          greeted = true;
+          enterScene("greet");
+          speakRoom(
+            "¡Hola! Soy Pipo. Tócame o usa el micrófono para jugar.",
+            p.muted,
+            "room-hello",
+          );
+        }
       },
       { once: true, capture: true },
     );
