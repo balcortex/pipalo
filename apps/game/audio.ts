@@ -194,10 +194,19 @@ function playDecodedBuffer(
   );
   cancel = stop;
   document.body.classList.add("talk");
-  try {
-    src.start(0);
-  } catch {
-    finish(true);
+  const startNow = () => {
+    if (cancel !== stop) return;
+    try {
+      // 50ms cushion prevents desktop/mobile audio hardware wake from clipping the first syllable.
+      src.start(ctx.currentTime + 0.05);
+    } catch {
+      finish(true);
+    }
+  };
+  if (ctx.state === "suspended") {
+    void ctx.resume().then(startNow, () => finish(true));
+  } else {
+    startNow();
   }
 }
 
@@ -244,7 +253,39 @@ function playRoomClip(id: string, onDone?: () => void, onFail?: () => void) {
     (onFail ?? onDone)?.();
     return;
   }
-  playAudioUrl(src, onDone, onFail);
+  const cacheKey = `clip:${id}`;
+  const cached = pollyBufferCache.get(cacheKey);
+  if (cached) {
+    playDecodedBuffer(cached, onDone, onFail);
+    return;
+  }
+  const ctx = getAudioCtx();
+  if (!ctx) {
+    playAudioUrl(src, onDone, onFail);
+    return;
+  }
+  let aborted = false;
+  const stop = () => {
+    aborted = true;
+  };
+  cancel = stop;
+  void fetch(src)
+    .then((r) => {
+      if (!r.ok) throw new Error("clip fetch failed");
+      return r.arrayBuffer();
+    })
+    .then((buf) => ctx.decodeAudioData(buf))
+    .then((decoded) => {
+      if (aborted || cancel !== stop) return;
+      pollyBufferCache.set(cacheKey, decoded);
+      cancel = undefined;
+      playDecodedBuffer(decoded, onDone, onFail);
+    })
+    .catch(() => {
+      if (aborted || cancel !== stop) return;
+      cancel = undefined;
+      playAudioUrl(src, onDone, onFail);
+    });
 }
 
 export function speakRoom(
