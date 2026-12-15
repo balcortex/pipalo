@@ -134,7 +134,68 @@ export type RoomSpeechSpec = {
   en_word?: string;
 };
 
-const pollyCache = new Map<string, string>();
+const pollyBufferCache = new Map<string, AudioBuffer>();
+
+function getAudioCtx(): AudioContext | undefined {
+  if (typeof window === "undefined") return undefined;
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!Ctor) return undefined;
+  try {
+    victoryCtx ??= new Ctor();
+    if (victoryCtx.state === "suspended") void victoryCtx.resume();
+    return victoryCtx;
+  } catch {
+    return undefined;
+  }
+}
+
+function playDecodedBuffer(
+  buffer: AudioBuffer,
+  onDone?: () => void,
+  onFail?: () => void,
+) {
+  const ctx = getAudioCtx();
+  if (!ctx) {
+    (onFail ?? onDone)?.();
+    return;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(ctx.destination);
+  const stop = () => {
+    clearTimeout(timer);
+    src.onended = null;
+    try {
+      src.stop();
+    } catch {
+      // Ignore already-stopped source.
+    }
+    src.disconnect();
+  };
+  const finish = (failed: boolean) => {
+    if (cancel !== stop) return;
+    cancel = undefined;
+    stop();
+    document.body.classList.remove("talk");
+    if (failed && onFail) onFail();
+    else onDone?.();
+  };
+  src.onended = () => finish(false);
+  const timer = window.setTimeout(
+    () => finish(false),
+    Math.ceil(buffer.duration * 1000) + 1200,
+  );
+  cancel = stop;
+  document.body.classList.add("talk");
+  try {
+    src.start(0);
+  } catch {
+    finish(true);
+  }
+}
 
 function playAudioUrl(
   src: string,
@@ -194,7 +255,28 @@ export function speakRoom(
     if (onDone) queueMicrotask(onDone);
     return;
   }
+  // Unlock iOS Safari AudioContext synchronously inside the user's tap gesture
+  // so async Polly responses play immediately without autoplay stalls.
+  const ctx = getAudioCtx();
+
   const fallbackVoice = () => {
+    if (fallback && files[`./clips/${fallback}.mp3`]) {
+      playRoomClip(fallback, onDone, () => {
+        browserVoice(
+          line,
+          () => {
+            document.body.classList.remove("talk");
+            onDone?.();
+          },
+          false,
+          () => {
+            document.body.classList.remove("talk");
+            onDone?.();
+          },
+        );
+      });
+      return;
+    }
     browserVoice(
       line,
       () => {
@@ -204,33 +286,25 @@ export function speakRoom(
       false,
       () => {
         document.body.classList.remove("talk");
-        if (fallback && files[`./clips/${fallback}.mp3`]) {
-          playRoomClip(fallback, onDone);
-        } else {
-          onDone?.();
-        }
+        onDone?.();
       },
     );
   };
 
   if (!spec) {
-    if (fallback && files[`./clips/${fallback}.mp3`]) {
-      playRoomClip(fallback, onDone, fallbackVoice);
-      return;
-    }
     fallbackVoice();
     return;
   }
 
   const key = JSON.stringify(spec);
-  const cached = pollyCache.get(key);
+  const cached = pollyBufferCache.get(key);
   if (cached) {
-    playAudioUrl(cached, onDone, fallbackVoice, ["mp3"]);
+    playDecodedBuffer(cached, onDone, fallbackVoice);
     return;
   }
 
   const controller = new AbortController();
-  const abortTimer = window.setTimeout(() => controller.abort(), 4500);
+  const abortTimer = window.setTimeout(() => controller.abort(), 2400);
   const stopFetch = () => {
     clearTimeout(abortTimer);
     controller.abort();
@@ -252,12 +326,21 @@ export function speakRoom(
         fallbackVoice();
         return;
       }
-      const blob = await res.blob();
-      if (cancel !== stopFetch) return;
-      const url = URL.createObjectURL(blob);
-      pollyCache.set(key, url);
-      cancel = undefined;
-      playAudioUrl(url, onDone, fallbackVoice, ["mp3"]);
+      if (ctx) {
+        const raw = await res.arrayBuffer();
+        if (cancel !== stopFetch) return;
+        const decoded = await ctx.decodeAudioData(raw);
+        if (cancel !== stopFetch) return;
+        pollyBufferCache.set(key, decoded);
+        cancel = undefined;
+        playDecodedBuffer(decoded, onDone, fallbackVoice);
+      } else {
+        const blob = await res.blob();
+        if (cancel !== stopFetch) return;
+        const url = URL.createObjectURL(blob);
+        cancel = undefined;
+        playAudioUrl(url, onDone, fallbackVoice, ["mp3"]);
+      }
     })
     .catch(() => {
       clearTimeout(abortTimer);
