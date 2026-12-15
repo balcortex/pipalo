@@ -582,6 +582,7 @@ async function start() {
   failure = false;
   render([], false);
   if (app.classList.contains("welcome")) {
+    app.querySelector(".pet")?.classList.add("tap-hint");
     let greeted = false;
     const greet = () => {
       if (greeted || !app.classList.contains("welcome") || isSpeaking()) return;

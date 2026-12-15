@@ -241,6 +241,50 @@ h1 {
   width: 100%;
   vertical-align: top;
 }
+.pet.tap-hint::before {
+  content: "";
+  position: absolute;
+  left: 58%;
+  top: 60%;
+  width: clamp(46px, 9dvh, 78px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 4px solid #ffcb37;
+  background: rgba(255, 203, 55, 0.28);
+  transform: translate(-50%, -50%) scale(0.45);
+  pointer-events: none;
+  z-index: 6;
+  animation: tap-ring 2.4s ease-out infinite;
+}
+.pet.tap-hint::after {
+  content: "";
+  position: absolute;
+  left: 56%;
+  top: 58%;
+  width: clamp(44px, 8dvh, 72px);
+  aspect-ratio: 80/88;
+  background: url("./tap.svg") center/contain no-repeat;
+  pointer-events: none;
+  z-index: 7;
+  filter: drop-shadow(0 4px 6px rgba(82, 44, 29, 0.3));
+  animation: demonstrate 2.4s ease-in-out infinite;
+}
+@keyframes tap-ring {
+  0%,
+  14% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
+  24% {
+    transform: translate(-50%, -50%) scale(0.75);
+    opacity: 0.95;
+  }
+  58%,
+  100% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
 .toy {
   position: relative;
   width: min(20vw, 11dvh);

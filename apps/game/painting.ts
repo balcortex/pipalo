@@ -78,6 +78,8 @@ export function startPainting(
 ) {
   const controller = new AbortController();
   const pipoEl = app.querySelector<HTMLElement>(".pipo");
+  const petEl = app.querySelector<HTMLElement>(".pet");
+  petEl?.classList.remove("tap-hint");
   const bubble = app.querySelector<HTMLElement>(".conversation")!;
   const stage = bubble.querySelector<HTMLButtonElement>(".painting")!;
   const choices = bubble.querySelector<HTMLElement>(".room-conversation")!;
@@ -169,6 +171,7 @@ export function startPainting(
         .filter(Boolean)
         .join(" ");
       pipoEl?.setAttribute("data-mood", "happy");
+      petEl?.classList.add("tap-hint");
       if (enWord)
         void celebrateEnglish({
           visual: from === "count" ? numberGlyph(amount!) : colorDrop(color!),
